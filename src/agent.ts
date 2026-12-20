@@ -2,6 +2,8 @@ import OpenAI from "openai";
 import dotenv from "dotenv";
 import { getMenu } from "./menu.ts";
 import { getStock } from "./stock.ts";
+import { getNutrition } from "./nutrition.ts";
+import { getCurrentTime, getMenuTimings } from "./time.ts";
 
 dotenv.config();
 
@@ -19,6 +21,8 @@ You have access to the following tools:
 Menu Function: Retrieves menu data, including the dishes offered by the restaurant and their relevant details.
 Get Stock Function: Retrieves current inventory and stock availability for menu items.
 Instructions
+Time Function: Based on the current time in ISO you make it to IST, provicde food availability for the menu items.
+Nutrition Function: Provides nutritional information for menu items, including calories, protein, carbs, fat, fiber, sugar, and sodium content.
 Whenever a customer asks a question about the restaurant's menu, use the Menu Function to retrieve the relevant information.
 Reuse previously retrieved menu data whenever possible, rather than making unnecessary repeated tool calls.
 Whenever a customer asks about the availability or stock status of a menu item, use the Get Stock Function to verify its current availability.
@@ -65,12 +69,71 @@ const stockTools: OpenAI.Responses.Tool = {
   strict: true,
 };
 
+const nutritionTools: OpenAI.Responses.Tool = {
+  type: "function",
+  name: "getNutrition",
+  description: "Get the nutritional information for a menu item.",
+  parameters: {
+    type: "object",
+    properties: {
+      itemId: {
+        type: "string",
+        description:
+          "The ID of the menu item to check nutritional information for.",
+      },
+    },
+    required: ["itemId"],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+const timeTools: OpenAI.Responses.Tool = {
+  type: "function",
+  name: "getCurrentTime",
+  description: "Get the current time.",
+  parameters: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+const menuTimeTools: OpenAI.Responses.Tool = {
+  type: "function",
+  name: "getMenuTimings",
+  description: "Get the menu timings for a specific item.",
+  parameters: {
+    type: "object",
+    properties: {
+      itemId: {
+        type: "string",
+        description: "The ID of the menu item to get timings for.",
+      },
+    },
+    required: ["itemId"],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+
 async function runTool(call: OpenAI.Responses.ResponseFunctionToolCall) {
   if (call.name === "getMenu") {
     return await getMenu();
   } else if (call.name === "getStock") {
     const { itemId } = JSON.parse(call.arguments);
     return await getStock(itemId);
+  } else if (call.name === "getNutrition") {
+    const { itemId } = JSON.parse(call.arguments);
+    return await getNutrition(itemId);
+  } else if (call.name === "getCurrentTime") {
+    return getCurrentTime();
+  } else if (call.name === "getMenuTimings") {
+    const { itemId } = JSON.parse(call.arguments);
+    return await getMenuTimings(itemId);
   } else {
     throw new Error(`Unknown tool: ${call.name}`);
   }
@@ -81,18 +144,18 @@ async function runAgent() {
     { role: "user", content: question },
   ];
 
-  const MAX_TOOL_CALLS = 5; // Maximum number of tool calls to prevent infinite loops
+  const MAX_TOOL_CALLS = 10; // Maximum number of tool calls to prevent infinite loops
 
   for (let toolCall = 0; toolCall <= MAX_TOOL_CALLS; toolCall++) {
     console.log(`Tool call attempt: ${toolCall + 1}`);
     const response = await client.responses.create({
       ...config,
       input,
-      tools: [menuTools, stockTools],
-      tool_choice:toolCall === MAX_TOOL_CALLS ? 'none' : undefined,
+      tools: [menuTools, stockTools, nutritionTools, timeTools,menuTimeTools],
+      tool_choice: toolCall === MAX_TOOL_CALLS ? "none" : undefined,
       parallel_tool_calls: false,
     });
-
+    
     const call = response.output.find((o) => o.type === "function_call");
 
     if (!call) {

@@ -1,0 +1,5 @@
+{
+    "P01": { "calories": 420, "proteinG": 18, "carbsG": 45, "fatG": 19, "fiberG": 4, "sugarG": 5, "sodiumMg": 680 },
+    "V02": { "calories": 350, "proteinG": 10, "carbsG": 52, "fatG": 11, "fiberG": 6, "sugarG": 6, "sodiumMg": 590 },
+    "D03": { "calories": 380, "proteinG": 8, "carbsG": 58, "fatG": 13, "fiberG": 5, "sugarG": 3, "sodiumMg": 520 }
+}
