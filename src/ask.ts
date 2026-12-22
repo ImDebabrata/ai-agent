@@ -6,7 +6,7 @@ dotenv.config();
 
 const client = new OpenAI({
   apiKey: process.env.OPEN_AI_API_KEY,
-  baseURL: process.env.OPEN_AI_URL,
+  baseURL: process.env.OPENAI_BASE_URL,
 });
 
 const config = {
